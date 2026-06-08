@@ -1,0 +1,1263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0f1117">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="LA Driver">
+<meta name="description" content="London Airporter Driver Portal">
+<link rel="manifest" id="pwa-manifest">
+<link rel="apple-touch-icon" id="apple-icon">
+<title>London Airporter</title>
+<script>
+// ── GENERATE ICON (canvas → PNG data URL) ──
+function generateIcon(size) {
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const ctx = c.getContext('2d');
+  const r = size * 0.18;
+  // Background
+  ctx.beginPath();
+  ctx.moveTo(r, 0); ctx.lineTo(size-r, 0);
+  ctx.quadraticCurveTo(size, 0, size, r);
+  ctx.lineTo(size, size-r);
+  ctx.quadraticCurveTo(size, size, size-r, size);
+  ctx.lineTo(r, size);
+  ctx.quadraticCurveTo(0, size, 0, size-r);
+  ctx.lineTo(0, r);
+  ctx.quadraticCurveTo(0, 0, r, 0);
+  ctx.closePath();
+  ctx.fillStyle = '#0f1117';
+  ctx.fill();
+  // Gold ring
+  ctx.beginPath();
+  ctx.arc(size/2, size/2, size*0.44, 0, Math.PI*2);
+  ctx.strokeStyle = '#c9a84c';
+  ctx.lineWidth = size * 0.045;
+  ctx.stroke();
+  // Car body
+  const s = size / 512;
+  ctx.save();
+  ctx.translate(size*0.18, size*0.28);
+  ctx.scale(s * 176, s * 176);
+  ctx.strokeStyle = '#e4c06e';
+  ctx.lineWidth = 0.12;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  // Body
+  ctx.beginPath();
+  ctx.moveTo(0.28,0.96); ctx.lineTo(0.1,0.96);
+  ctx.arc(0.1,0.96,0,0,0); 
+  ctx.lineTo(0.04,0.96); ctx.quadraticCurveTo(0,0.96,0,0.88);
+  ctx.lineTo(0,0.6); ctx.quadraticCurveTo(0,0.52,0.06,0.52);
+  ctx.lineTo(0.12,0.52); ctx.lineTo(0.28,0.18); ctx.lineTo(0.72,0.18);
+  ctx.lineTo(0.88,0.52); ctx.lineTo(0.94,0.52);
+  ctx.quadraticCurveTo(1,0.52,1,0.6); ctx.lineTo(1,0.88);
+  ctx.quadraticCurveTo(1,0.96,0.94,0.96); ctx.lineTo(0.72,0.96);
+  ctx.stroke();
+  // Wheels
+  ctx.beginPath(); ctx.arc(0.25,0.96,0.14,0,Math.PI*2); ctx.stroke();
+  ctx.beginPath(); ctx.arc(0.75,0.96,0.14,0,Math.PI*2); ctx.stroke();
+  // Plane
+  ctx.beginPath();
+  ctx.moveTo(0.5,0.04); ctx.lineTo(0.62,0.16); ctx.lineTo(0.9,0.16);
+  ctx.lineTo(0.78,0.28); ctx.lineTo(0.66,0.28); ctx.lineTo(0.74,0.4);
+  ctx.lineTo(0.62,0.4); ctx.lineTo(0.5,0.28); ctx.lineTo(0.38,0.4);
+  ctx.lineTo(0.26,0.4); ctx.lineTo(0.34,0.28); ctx.lineTo(0.22,0.28);
+  ctx.lineTo(0.1,0.16); ctx.lineTo(0.38,0.16); ctx.closePath();
+  ctx.fillStyle = '#c9a84c'; ctx.fill();
+  ctx.restore();
+  return c.toDataURL('image/png');
+}
+
+// ── BUILD & INJECT MANIFEST ──
+function setupPWA() {
+  const icon192 = generateIcon(192);
+  const icon512 = generateIcon(512);
+
+  const manifest = {
+    name: 'London Airporter',
+    short_name: 'LA Driver',
+    description: 'London Airporter Driver Portal',
+    start_url: '.',
+    display: 'standalone',
+    background_color: '#0f1117',
+    theme_color: '#0f1117',
+    orientation: 'portrait',
+    icons: [
+      { src: icon192, sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
+      { src: icon512, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
+    ]
+  };
+
+  const blob = new Blob([JSON.stringify(manifest)], {type:'application/json'});
+  const manifestURL = URL.createObjectURL(blob);
+  document.getElementById('pwa-manifest').href = manifestURL;
+  document.getElementById('apple-icon').href = icon192;
+
+  // ── REGISTER SERVICE WORKER (inline via blob) ──
+  const swCode = `
+const CACHE = 'la-driver-v1';
+const ASSETS = ['/'];
+self.addEventListener('install', e => {
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+});
+self.addEventListener('activate', e => {
+  e.waitUntil(clients.claim());
+});
+self.addEventListener('fetch', e => {
+  e.respondWith(caches.match(e.request).then(r => r || fetch(e.request).catch(() => caches.match('/'))));
+});
+  `;
+  const swBlob = new Blob([swCode], {type:'text/javascript'});
+  const swURL = URL.createObjectURL(swBlob);
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register(swURL, {scope: '/'}).catch(() => {
+      // blob SW scope may be limited — still works as installable PWA
+    });
+  }
+}
+window.addEventListener('load', setupPWA);
+
+// ── INSTALL PROMPT ──
+let deferredPrompt;
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredPrompt = e;
+  document.getElementById('install-banner').style.display = 'flex';
+});
+window.addEventListener('appinstalled', () => {
+  document.getElementById('install-banner').style.display = 'none';
+});
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500;600&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #181c27;
+    --surface2: #1e2333;
+    --border: rgba(255,255,255,0.07);
+    --gold: #c9a84c;
+    --gold-light: #e4c06e;
+    --gold-dim: rgba(201,168,76,0.15);
+    --text: #f0eee8;
+    --text-muted: rgba(240,238,232,0.45);
+    --text-dim: rgba(240,238,232,0.25);
+    --green: #4caf84;
+    --red: #e05c5c;
+    --radius: 18px;
+    --radius-sm: 10px;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { height:100%; background:var(--bg); color:var(--text); font-family:'DM Sans', sans-serif; overflow:hidden; }
+
+  /* ── SCREENS ── */
+  .screen { position:fixed; inset:0; display:flex; flex-direction:column; opacity:0; pointer-events:none; transform:translateY(20px); transition:opacity .35s ease, transform .35s ease; overflow:hidden; }
+  .screen.active { opacity:1; pointer-events:all; transform:translateY(0); }
+
+  /* ── NAV ── */
+  .bottom-nav { position:fixed; bottom:0; left:0; right:0; background:rgba(15,17,23,0.97); backdrop-filter:blur(20px); border-top:1px solid rgba(255,255,255,0.1); display:flex; z-index:100; padding-bottom:env(safe-area-inset-bottom); }
+  .nav-btn { flex:1; display:flex; flex-direction:column; align-items:center; gap:5px; padding:12px 4px 10px; cursor:pointer; transition:all .2s; border:none; background:none; color:rgba(240,238,232,0.55); font-family:'DM Sans', sans-serif; font-size:12px; font-weight:500; letter-spacing:.3px; }
+  .nav-btn.active { color:var(--gold); }
+  .nav-btn svg { width:26px; height:26px; stroke-width:1.7; transition:all .2s; }
+  .nav-btn .nav-icon-wrap { width:52px; height:34px; display:flex; align-items:center; justify-content:center; border-radius:20px; transition:all .25s; }
+  .nav-btn.active .nav-icon-wrap { background:rgba(201,168,76,0.15); }
+  .nav-btn.active svg { stroke:var(--gold); }
+
+  /* ── SCROLLABLE CONTENT ── */
+  .scroll-area { flex:1; overflow-y:auto; overflow-x:hidden; padding:0 0 90px; -webkit-overflow-scrolling:touch; }
+  .scroll-area::-webkit-scrollbar { display:none; }
+
+  /* ── HEADER ── */
+  .page-header { padding:52px 20px 16px; }
+  .page-header h1 { font-family:'Cormorant Garamond', serif; font-weight:300; font-size:40px; letter-spacing:-.5px; color:var(--text); }
+  .page-header p { font-size:16px; color:rgba(240,238,232,0.65); margin-top:6px; }
+
+  /* ══════════════════════════════
+     DASHBOARD
+  ══════════════════════════════ */
+  #screen-dashboard .page-header { padding-top:56px; }
+  .dashboard-brand { display:flex; align-items:center; gap:10px; padding:52px 20px 0; }
+  .brand-icon { width:36px; height:36px; background:var(--gold); border-radius:10px; display:flex; align-items:center; justify-content:center; }
+  .brand-icon svg { width:20px; height:20px; stroke:var(--bg); stroke-width:2; }
+  .brand-name { font-family:'Cormorant Garamond', serif; font-size:26px; font-weight:500; letter-spacing:.5px; }
+  .brand-sub { font-size:13px; color:var(--text-muted); margin-top:1px; }
+
+  /* Carousel */
+  .carousel-wrap { padding:20px 0 8px; position:relative; }
+  .carousel-track { display:flex; gap:12px; padding:0 20px; overflow-x:auto; scroll-snap-type:x mandatory; -webkit-overflow-scrolling:touch; scrollbar-width:none; }
+  .carousel-track::-webkit-scrollbar { display:none; }
+  .fin-card { min-width:calc(100vw - 48px); scroll-snap-align:start; background:linear-gradient(135deg, var(--surface2) 0%, #1a1f30 100%); border:1px solid var(--border); border-radius:22px; padding:24px; position:relative; overflow:hidden; }
+  .fin-card::before { content:''; position:absolute; top:-40px; right:-40px; width:160px; height:160px; background:radial-gradient(circle, rgba(201,168,76,0.12) 0%, transparent 70%); pointer-events:none; }
+  .fin-card-label { font-size:13px; letter-spacing:2px; text-transform:uppercase; color:var(--text-muted); margin-bottom:18px; }
+  .fin-row { display:flex; justify-content:space-between; align-items:baseline; padding:10px 0; border-bottom:1px solid var(--border); }
+  .fin-row:last-child { border-bottom:none; }
+  .fin-row-label { font-size:15px; color:var(--text-muted); }
+  .fin-row-value { font-family:'Cormorant Garamond', serif; font-size:30px; font-weight:500; }
+  .fin-row-value.income { color:var(--gold-light); }
+  .fin-row-value.expense { color:var(--red); }
+  .fin-row-value.net { color:var(--green); }
+  .carousel-dots { display:flex; justify-content:center; gap:6px; padding:10px 0; }
+  .c-dot { width:5px; height:5px; border-radius:50%; background:var(--border); transition:.3s; }
+  .c-dot.active { width:18px; border-radius:3px; background:var(--gold); }
+
+  /* Quick actions */
+  .section-title { padding:20px 20px 12px; font-size:11px; letter-spacing:2px; text-transform:uppercase; color:var(--text-muted); }
+  .quick-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; padding:0 20px; }
+  .quick-btn { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:20px 16px; cursor:pointer; transition:all .2s; display:flex; flex-direction:column; gap:10px; text-align:left; }
+  .quick-btn:active { transform:scale(.97); background:var(--surface2); }
+  .quick-btn .qb-icon { width:38px; height:38px; border-radius:10px; display:flex; align-items:center; justify-content:center; }
+  .quick-btn .qb-icon svg { width:20px; height:20px; stroke-width:1.8; }
+  .quick-btn .qb-label { font-size:15px; font-weight:500; color:var(--text); }
+  .quick-btn .qb-sub { font-size:12px; color:var(--text-muted); }
+  .qb-gold .qb-icon { background:var(--gold-dim); }
+  .qb-gold .qb-icon svg { stroke:var(--gold); }
+  .qb-blue .qb-icon { background:rgba(76,130,201,0.15); }
+  .qb-blue .qb-icon svg { stroke:#6ab0f5; }
+  .qb-red .qb-icon { background:rgba(224,92,92,0.13); }
+  .qb-red .qb-icon svg { stroke:var(--red); }
+  .qb-green .qb-icon { background:rgba(76,175,132,0.13); }
+  .qb-green .qb-icon svg { stroke:var(--green); }
+
+  /* Recent */
+  .recent-list { padding:0 20px; display:flex; flex-direction:column; gap:8px; }
+  .job-card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-sm); padding:14px 16px; display:flex; align-items:center; gap:14px; cursor:pointer; transition:all .2s; }
+  .job-card:active { transform:scale(.98); }
+  .job-dot { width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+  .job-dot.uber { background:#1dbf73; }
+  .job-dot.bolt { background:#34d399; }
+  .job-dot.edison { background:#6ab0f5; }
+  .job-dot.airporter { background:#f59e6a; }
+  .job-dot.other { background:var(--text-muted); }
+  .job-info { flex:1; min-width:0; }
+  .job-route { font-size:15px; font-weight:500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .job-meta { font-size:13px; color:var(--text-muted); margin-top:2px; }
+  .job-fare { font-family:'Cormorant Garamond', serif; font-size:24px; color:var(--gold-light); }
+
+  /* ══════════════════════════════
+     ADD JOB
+  ══════════════════════════════ */
+  .form-body { padding:0 20px 20px; display:flex; flex-direction:column; gap:14px; }
+  .form-group { display:flex; flex-direction:column; gap:6px; }
+  .form-label { font-size:13px; letter-spacing:1.5px; text-transform:uppercase; color:var(--text-muted); }
+  .form-label span.req { color:var(--gold); margin-left:3px; }
+  .form-input, .form-select { width:100%; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-sm); padding:15px 16px; color:var(--text); font-family:'DM Sans', sans-serif; font-size:16px; outline:none; transition:border-color .2s; -webkit-appearance:none; }
+  .form-input::placeholder { color:var(--text-dim); }
+  .form-input:focus, .form-select:focus { border-color:rgba(201,168,76,0.5); }
+  .form-select { background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='rgba(240,238,232,0.4)' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:right 14px center; padding-right:40px; }
+  .form-select option { background:#1e2333; color:var(--text); }
+  .form-row { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .form-divider { height:1px; background:var(--border); margin:4px 0; }
+  .section-sub { font-size:12px; color:var(--text-muted); padding:0; letter-spacing:1px; text-transform:uppercase; }
+
+  /* Fare box */
+  .fare-box { background:var(--surface2); border:1px solid rgba(201,168,76,0.2); border-radius:var(--radius-sm); padding:20px 16px; display:flex; align-items:center; gap:12px; }
+  .fare-symbol { font-family:'Cormorant Garamond', serif; font-size:28px; color:var(--gold); }
+  .fare-input { flex:1; background:none; border:none; outline:none; font-family:'Cormorant Garamond', serif; font-size:36px; color:var(--gold-light); font-weight:400; width:100%; }
+  .fare-input::placeholder { color:rgba(201,168,76,0.25); }
+
+  .submit-btn { width:100%; background:var(--gold); border:none; border-radius:var(--radius-sm); padding:17px; color:var(--bg); font-family:'DM Sans', sans-serif; font-size:15px; font-weight:500; letter-spacing:.5px; cursor:pointer; transition:all .2s; margin-top:6px; }
+  .submit-btn:active { transform:scale(.98); background:var(--gold-light); }
+
+  /* ══════════════════════════════
+     UPCOMING
+  ══════════════════════════════ */
+  .upcoming-list { padding:0 20px; display:flex; flex-direction:column; gap:10px; }
+  .upcoming-card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:18px; cursor:pointer; transition:all .2s; position:relative; overflow:hidden; }
+  .upcoming-card::before { content:''; position:absolute; left:0; top:0; bottom:0; width:3px; background:var(--gold); border-radius:3px 0 0 3px; }
+  .upcoming-card:active { transform:scale(.98); }
+  .uc-source { font-size:12px; letter-spacing:2px; text-transform:uppercase; color:var(--gold); margin-bottom:8px; }
+  .uc-route { font-size:16px; font-weight:500; margin-bottom:4px; }
+  .uc-meta { font-size:13px; color:var(--text-muted); }
+  .uc-footer { display:flex; justify-content:space-between; align-items:center; margin-top:14px; padding-top:12px; border-top:1px solid var(--border); }
+  .uc-fare { font-family:'Cormorant Garamond', serif; font-size:22px; color:var(--gold-light); }
+  .uc-actions { display:flex; gap:8px; }
+  .uc-btn { padding:6px 14px; border-radius:20px; font-size:12px; cursor:pointer; font-family:'DM Sans', sans-serif; border:none; transition:all .2s; }
+  .uc-btn:active { transform:scale(.96); }
+  .uc-btn.complete { background:rgba(76,175,132,0.15); color:var(--green); }
+  .uc-btn.edit { background:var(--surface2); color:var(--text-muted); }
+  .uc-btn.del { background:rgba(224,92,92,0.1); color:var(--red); }
+  .empty-state { text-align:center; padding:60px 20px; color:var(--text-muted); }
+  .empty-state svg { width:48px; height:48px; stroke:var(--text-dim); margin-bottom:16px; }
+  .empty-state h3 { font-family:'Cormorant Garamond', serif; font-size:22px; color:var(--text-dim); margin-bottom:8px; }
+  .empty-state p { font-size:13px; line-height:1.6; }
+
+  /* ══════════════════════════════
+     EXPENSES
+  ══════════════════════════════ */
+  .exp-cats { display:grid; grid-template-columns:1fr 1fr; gap:8px; padding:0 20px 20px; }
+  .exp-cat { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-sm); padding:14px; cursor:pointer; transition:all .2s; text-align:center; }
+  .exp-cat:active, .exp-cat.selected { border-color:rgba(201,168,76,0.5); background:var(--gold-dim); }
+  .exp-cat svg { width:22px; height:22px; stroke:var(--text-muted); margin-bottom:6px; }
+  .exp-cat.selected svg { stroke:var(--gold); }
+  .exp-cat-name { font-size:12px; color:var(--text-muted); }
+  .exp-cat.selected .exp-cat-name { color:var(--gold); }
+
+  /* ══════════════════════════════
+     HISTORY
+  ══════════════════════════════ */
+  .history-list { padding:0 20px; display:flex; flex-direction:column; gap:8px; }
+  .hist-card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-sm); padding:16px; }
+  .hist-header { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:10px; }
+  .hist-source { font-size:12px; letter-spacing:1.5px; text-transform:uppercase; color:var(--gold); }
+  .hist-fare { font-family:'Cormorant Garamond', serif; font-size:28px; color:var(--gold-light); }
+  .hist-route { font-size:15px; color:var(--text); margin-bottom:4px; }
+  .hist-meta { font-size:13px; color:var(--text-muted); }
+  .hist-footer { display:flex; justify-content:space-between; margin-top:10px; padding-top:10px; border-top:1px solid var(--border); }
+  .hist-tag { font-size:10px; padding:3px 10px; border-radius:20px; }
+  .hist-tag.cash { background:rgba(76,175,132,0.1); color:var(--green); }
+  .hist-tag.card { background:rgba(106,176,245,0.1); color:#6ab0f5; }
+  .hist-tag.account { background:rgba(201,168,76,0.1); color:var(--gold); }
+
+  /* Payment status badges */
+  .status-badges { display:flex; gap:6px; margin-top:10px; padding-top:10px; border-top:1px solid var(--border); flex-wrap:wrap; }
+  .status-badge { font-size:10px; letter-spacing:.8px; padding:4px 10px; border-radius:20px; font-weight:500; display:flex; align-items:center; gap:4px; }
+  .status-badge.dim { background:rgba(255,255,255,0.04); color:rgba(240,238,232,0.2); border:1px solid rgba(255,255,255,0.06); }
+  .status-badge.completed-lit { background:rgba(76,175,132,0.12); color:var(--green); border:1px solid rgba(76,175,132,0.2); }
+  .status-badge.awaiting-lit { background:rgba(245,158,66,0.12); color:#f59e42; border:1px solid rgba(245,158,66,0.2); }
+  .status-badge.paid-lit { background:rgba(201,168,76,0.12); color:var(--gold); border:1px solid rgba(201,168,76,0.2); }
+
+  /* Awaiting payment card on dashboard */
+  .await-card { background:var(--surface); border:1px solid var(--border); border-left:3px solid #f59e42; border-radius:var(--radius-sm); padding:14px 16px; cursor:pointer; transition:all .2s; }
+  .await-card:active { transform:scale(.98); }
+  .await-card .job-route { font-size:15px; font-weight:500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .await-card .job-meta { font-size:13px; color:var(--text-muted); margin-top:2px; }
+  .await-card-footer { display:flex; justify-content:space-between; align-items:center; margin-top:10px; }
+  .await-fare { font-family:'Cormorant Garamond', serif; font-size:24px; color:#f59e42; }
+  .mark-paid-btn { background:rgba(201,168,76,0.15); color:var(--gold); border:1px solid rgba(201,168,76,0.25); border-radius:20px; padding:6px 14px; font-size:12px; font-family:'DM Sans',sans-serif; cursor:pointer; transition:all .2s; }
+  .mark-paid-btn:active { transform:scale(.96); background:rgba(201,168,76,0.25); }
+  .await-total { display:flex; justify-content:space-between; align-items:center; padding:10px 16px; background:rgba(245,158,66,0.06); border-radius:var(--radius-sm); margin-bottom:10px; border:1px solid rgba(245,158,66,0.15); }
+  .await-total-label { font-size:13px; color:#f59e42; }
+  .await-total-value { font-family:'Cormorant Garamond', serif; font-size:22px; color:#f59e42; }
+
+  /* History type badge */
+  .hist-card-type { display:inline-block; font-size:9px; letter-spacing:2px; font-weight:600; padding:3px 8px; border-radius:4px; margin-bottom:10px; }
+  .job-type { background:rgba(201,168,76,0.12); color:var(--gold); }
+  .exp-type { background:rgba(224,92,92,0.12); color:var(--red); }
+
+  /* Expense card */
+  .hist-expense-card { border-left:2px solid rgba(224,92,92,0.4); }
+  .hist-exp-header { display:flex; align-items:center; gap:12px; }
+  .hist-exp-icon { width:38px; height:38px; border-radius:10px; background:rgba(224,92,92,0.1); display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+  .hist-exp-icon svg { width:18px; height:18px; stroke:var(--red); }
+  .hist-exp-info { flex:1; min-width:0; }
+  .hist-exp-cat { font-size:15px; font-weight:500; color:var(--text); }
+  .hist-exp-desc { font-size:12px; color:var(--text-muted); margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .hist-exp-amount { font-family:'Cormorant Garamond', serif; font-size:26px; color:var(--red); flex-shrink:0; }
+
+  /* ══════════════════════════════
+     MODAL / SHEET
+  ══════════════════════════════ */
+  .modal-overlay { position:fixed; inset:0; background:rgba(0,0,0,.7); z-index:200; opacity:0; pointer-events:none; transition:.3s; backdrop-filter:blur(4px); }
+  .modal-overlay.open { opacity:1; pointer-events:all; }
+  .modal-sheet { position:fixed; bottom:0; left:0; right:0; background:#23293a; border-radius:24px 24px 0 0; z-index:201; transform:translateY(100%); transition:transform .35s cubic-bezier(.32,0,.67,0); padding:20px 20px calc(20px + env(safe-area-inset-bottom)); max-height:90vh; overflow-y:auto; }
+  .modal-sheet.open { transform:translateY(0); }
+  .modal-handle { width:40px; height:4px; background:var(--border); border-radius:2px; margin:0 auto 20px; }
+  .modal-title { font-family:'Cormorant Garamond', serif; font-size:24px; margin-bottom:20px; }
+  .modal-actions { display:flex; flex-direction:column; gap:10px; margin-top:20px; }
+  .modal-btn { padding:15px; border-radius:var(--radius-sm); border:none; font-family:'DM Sans', sans-serif; font-size:14px; cursor:pointer; transition:all .2s; }
+  .modal-btn:active { transform:scale(.98); }
+  .modal-btn.primary { background:var(--green); color:#fff; }
+  .modal-btn.secondary { background:var(--surface2); color:var(--text); }
+  .modal-btn.danger { background:rgba(224,92,92,0.15); color:var(--red); }
+
+  /* Job detail sheet */
+  .detail-header { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:6px; }
+  .detail-source-badge { font-size:11px; letter-spacing:2px; text-transform:uppercase; color:var(--gold); background:var(--gold-dim); padding:4px 12px; border-radius:20px; }
+  .detail-fare { font-family:'Cormorant Garamond', serif; font-size:42px; color:var(--gold-light); line-height:1; }
+  .detail-fare-label { font-size:12px; color:var(--text-muted); margin-bottom:20px; margin-top:2px; }
+  .detail-section { margin-bottom:18px; }
+  .detail-section-title { font-size:11px; letter-spacing:1.5px; text-transform:uppercase; color:var(--text-dim); margin-bottom:10px; }
+  .detail-row { display:flex; justify-content:space-between; align-items:flex-start; padding:11px 0; border-bottom:1px solid var(--border); gap:16px; }
+  .detail-row:last-child { border-bottom:none; }
+  .detail-row-label { font-size:13px; color:var(--text-muted); flex-shrink:0; }
+  .detail-row-value { font-size:15px; color:var(--text); text-align:right; word-break:break-word; }
+  .detail-phone-link { font-size:15px; color:#6ab0f5; text-decoration:none; font-weight:500; }
+  .detail-phone-link:active { opacity:.7; }
+  .detail-route-block { background:var(--bg); border-radius:var(--radius-sm); padding:14px 16px; margin-bottom:18px; }
+  .detail-route-stop { display:flex; align-items:flex-start; gap:12px; padding:8px 0; }
+  .detail-route-stop:first-child { padding-top:0; }
+  .detail-route-stop:last-child { padding-bottom:0; }
+  .route-dot { width:10px; height:10px; border-radius:50%; flex-shrink:0; margin-top:4px; }
+  .route-dot.pickup { background:var(--gold); }
+  .route-dot.dropoff { background:var(--green); }
+  .route-line { width:1px; height:20px; background:var(--border); margin:2px 0 2px 4px; }
+  .detail-route-label { font-size:11px; color:var(--text-muted); }
+  .detail-route-addr { font-size:15px; color:var(--text); margin-top:2px; }
+  .detail-actions { display:flex; flex-direction:column; gap:10px; margin-top:24px; }
+  .detail-btn { width:100%; padding:16px; border-radius:var(--radius-sm); border:none; font-family:'DM Sans',sans-serif; font-size:15px; font-weight:500; cursor:pointer; transition:all .2s; }
+  .detail-btn:active { transform:scale(.98); }
+  .detail-btn.complete { background:var(--green); color:#fff; }
+  .detail-btn.edit { background:#2e3650; color:var(--text); }
+  .detail-btn.danger { background:rgba(224,92,92,0.13); color:var(--red); }
+
+  /* Filter bar */
+  .filter-bar { display:flex; gap:8px; align-items:center; padding:0 20px 16px; }
+  .filter-date { flex:1; padding:11px 14px; font-size:14px; }
+  .filter-clear { background:var(--surface2); border:1px solid var(--border); border-radius:var(--radius-sm); padding:11px 14px; color:var(--text-muted); font-family:'DM Sans',sans-serif; font-size:13px; cursor:pointer; white-space:nowrap; transition:.2s; }
+  .filter-clear:active { color:var(--text); }
+  .toast { position:fixed; bottom:100px; left:50%; transform:translateX(-50%) translateY(20px); background:var(--surface2); border:1px solid var(--border); border-radius:30px; padding:10px 20px; font-size:13px; z-index:300; opacity:0; transition:.3s; white-space:nowrap; }
+  .toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+
+  /* Install banner */
+  #install-banner { display:none; position:fixed; top:0; left:0; right:0; z-index:500; background:linear-gradient(135deg,#1e2333,#23293a); border-bottom:1px solid var(--border); padding:14px 20px; align-items:center; gap:12px; }
+  #install-banner .ib-icon { width:40px; height:40px; border-radius:10px; background:var(--gold); flex-shrink:0; display:flex; align-items:center; justify-content:center; }
+  #install-banner .ib-icon svg { width:22px; height:22px; stroke:var(--bg); stroke-width:2; }
+  #install-banner .ib-text { flex:1; }
+  #install-banner .ib-title { font-size:13px; font-weight:500; }
+  #install-banner .ib-sub { font-size:11px; color:var(--text-muted); margin-top:1px; }
+  #install-banner .ib-btn { background:var(--gold); color:var(--bg); border:none; border-radius:20px; padding:8px 16px; font-family:'DM Sans',sans-serif; font-size:13px; font-weight:500; cursor:pointer; white-space:nowrap; }
+  #install-banner .ib-close { background:none; border:none; color:var(--text-muted); cursor:pointer; padding:4px; font-size:18px; }
+
+  /* Animations */
+  @keyframes fadeUp { from { opacity:0; transform:translateY(16px); } to { opacity:1; transform:translateY(0); } }
+  .animate-in { animation:fadeUp .4s ease forwards; }
+  .animate-in:nth-child(2) { animation-delay:.06s; }
+  .animate-in:nth-child(3) { animation-delay:.12s; }
+  .animate-in:nth-child(4) { animation-delay:.18s; }
+  .animate-in:nth-child(5) { animation-delay:.24s; }
+</style>
+</head>
+<body>
+
+<!-- ══ INSTALL BANNER ══ -->
+<div id="install-banner">
+  <div class="ib-icon">
+    <svg viewBox="0 0 24 24" fill="none"><path d="M5 17H3a2 2 0 01-2-2V9a2 2 0 012-2h1l2-3h12l2 3h1a2 2 0 012 2v6a2 2 0 01-2 2h-2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="7.5" cy="17.5" r="2.5"/><circle cx="16.5" cy="17.5" r="2.5"/></svg>
+  </div>
+  <div class="ib-text">
+    <div class="ib-title">London Airporter</div>
+    <div class="ib-sub">Install as app on your phone</div>
+  </div>
+  <button class="ib-btn" onclick="installApp()">Install</button>
+  <button class="ib-close" onclick="this.parentElement.style.display='none'">✕</button>
+</div>
+<div class="screen active" id="screen-dashboard">
+  <div class="scroll-area">
+    <div class="dashboard-brand animate-in">
+      <div class="brand-icon">
+        <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M5 17H3a2 2 0 01-2-2V9a2 2 0 012-2h1l2-3h12l2 3h1a2 2 0 012 2v6a2 2 0 01-2 2h-2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="7.5" cy="17.5" r="2.5"/><circle cx="16.5" cy="17.5" r="2.5"/></svg>
+      </div>
+      <div>
+        <div class="brand-name">London Airporter</div>
+        <div class="brand-sub">Driver Portal</div>
+      </div>
+    </div>
+
+    <!-- Carousel -->
+    <div class="carousel-wrap animate-in">
+      <div class="carousel-track" id="carouselTrack">
+        <div class="fin-card">
+          <div class="fin-card-label">This Week</div>
+          <div class="fin-row"><span class="fin-row-label">Gross Income</span><span class="fin-row-value income" id="wk-gross">£0.00</span></div>
+          <div class="fin-row"><span class="fin-row-label">Expenses</span><span class="fin-row-value expense" id="wk-exp">£0.00</span></div>
+          <div class="fin-row"><span class="fin-row-label">Net Income</span><span class="fin-row-value net" id="wk-net">£0.00</span></div>
+        </div>
+        <div class="fin-card">
+          <div class="fin-card-label">This Month</div>
+          <div class="fin-row"><span class="fin-row-label">Gross Income</span><span class="fin-row-value income" id="mo-gross">£0.00</span></div>
+          <div class="fin-row"><span class="fin-row-label">Expenses</span><span class="fin-row-value expense" id="mo-exp">£0.00</span></div>
+          <div class="fin-row"><span class="fin-row-label">Net Income</span><span class="fin-row-value net" id="mo-net">£0.00</span></div>
+        </div>
+        <div class="fin-card">
+          <div class="fin-card-label">This Year</div>
+          <div class="fin-row"><span class="fin-row-label">Gross Income</span><span class="fin-row-value income" id="yr-gross">£0.00</span></div>
+          <div class="fin-row"><span class="fin-row-label">Expenses</span><span class="fin-row-value expense" id="yr-exp">£0.00</span></div>
+          <div class="fin-row"><span class="fin-row-label">Net Income</span><span class="fin-row-value net" id="yr-net">£0.00</span></div>
+        </div>
+      </div>
+      <div class="carousel-dots">
+        <div class="c-dot active" data-i="0"></div>
+        <div class="c-dot" data-i="1"></div>
+        <div class="c-dot" data-i="2"></div>
+      </div>
+    </div>
+
+    <div class="section-title animate-in">Quick Actions</div>
+    <div class="quick-grid animate-in">
+      <button class="quick-btn qb-gold" onclick="showScreen('add-job')">
+        <div class="qb-icon"><svg viewBox="0 0 24 24" fill="none"><path d="M12 5v14M5 12h14" stroke-linecap="round"/></svg></div>
+        <div><div class="qb-label">Add Job</div><div class="qb-sub">Log a completed job</div></div>
+      </button>
+      <button class="quick-btn qb-blue" onclick="showScreen('upcoming')">
+        <div class="qb-icon"><svg viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18" stroke-linecap="round"/></svg></div>
+        <div><div class="qb-label">Upcoming</div><div class="qb-sub">Future bookings</div></div>
+      </button>
+      <button class="quick-btn qb-red" onclick="showScreen('expenses')">
+        <div class="qb-icon"><svg viewBox="0 0 24 24" fill="none"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6" stroke-linecap="round"/></svg></div>
+        <div><div class="qb-label">Add Expense</div><div class="qb-sub">Log running costs</div></div>
+      </button>
+      <button class="quick-btn qb-green" onclick="showScreen('history')">
+        <div class="qb-icon"><svg viewBox="0 0 24 24" fill="none"><path d="M12 8v4l3 3M3.05 11a9 9 0 109-9" stroke-linecap="round"/><path d="M3 4v7h7" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <div><div class="qb-label">History</div><div class="qb-sub">All past jobs</div></div>
+      </button>
+    </div>
+
+    <div class="section-title" id="recent-title" style="display:none">Awaiting Payment</div>
+    <div id="awaitTotalWrap" style="padding:0 20px;display:none">
+      <div class="await-total">
+        <span class="await-total-label">⏳ Total Outstanding</span>
+        <span class="await-total-value" id="awaitTotal">£0.00</span>
+      </div>
+    </div>
+    <div class="recent-list" id="recentList"></div>
+  </div>
+</div>
+
+<!-- ══ ADD JOB ══ -->
+<div class="screen" id="screen-add-job">
+  <div class="scroll-area">
+    <div class="page-header">
+      <h1>Add Job</h1>
+      <p>Log an upcoming or completed job</p>
+    </div>
+    <div class="form-body">
+      <!-- Source (mandatory) -->
+      <div class="form-group animate-in">
+        <label class="form-label">Source <span class="req">*</span></label>
+        <select class="form-select" id="job-source" onchange="toggleOther(this)">
+          <option value="">Select source...</option>
+          <option value="Uber">Uber</option>
+          <option value="Bolt">Bolt</option>
+          <option value="Edison Lee">Edison Lee</option>
+          <option value="London Airporter">London Airporter</option>
+          <option value="Other">Other</option>
+        </select>
+      </div>
+      <div class="form-group animate-in" id="other-source-group" style="display:none">
+        <label class="form-label">Specify Source</label>
+        <input class="form-input" id="job-source-other" placeholder="e.g. Alpha Cars, Local Operator…" />
+      </div>
+
+      <div class="form-divider"></div>
+
+      <!-- Customer -->
+      <div class="form-group animate-in">
+        <label class="form-label">Customer Name</label>
+        <input class="form-input" id="job-customer" placeholder="Full name" />
+      </div>
+      <div class="form-group animate-in">
+        <label class="form-label">Customer Phone</label>
+        <input class="form-input" id="job-phone" type="tel" placeholder="+44 7700 000000" />
+      </div>
+
+      <div class="form-divider"></div>
+
+      <!-- Route -->
+      <div class="form-group animate-in">
+        <label class="form-label">Pickup Address</label>
+        <input class="form-input" id="job-pickup" placeholder="Street, City…" />
+      </div>
+      <div class="form-group animate-in">
+        <label class="form-label">Drop-off Address</label>
+        <input class="form-input" id="job-dropoff" placeholder="Street, City…" />
+      </div>
+      <div class="form-group animate-in">
+        <label class="form-label">Flight Number</label>
+        <input class="form-input" id="job-flight" placeholder="e.g. BA0214" style="letter-spacing:1px;" />
+      </div>
+
+      <!-- Pickup time -->
+      <div class="form-group animate-in">
+        <label class="form-label">Pickup Date & Time</label>
+        <input class="form-input" id="job-time" type="datetime-local" />
+      </div>
+
+      <!-- Payment -->
+      <div class="form-group animate-in">
+        <label class="form-label">Payment Type</label>
+        <select class="form-select" id="job-payment">
+          <option value="">Select…</option>
+          <option value="Cash">Cash</option>
+          <option value="Card">Card</option>
+          <option value="Account">Account</option>
+        </select>
+      </div>
+
+      <div class="form-divider"></div>
+
+      <!-- Fare -->
+      <div class="form-group animate-in">
+        <label class="form-label">Fare Amount <span class="req">*</span></label>
+        <div class="fare-box">
+          <span class="fare-symbol">£</span>
+          <input class="fare-input" id="job-fare" type="number" min="0" step="0.01" placeholder="0.00" />
+        </div>
+      </div>
+
+      <!-- Job-level expense -->
+      <div class="form-group animate-in">
+        <label class="form-label">Job Expense (optional)</label>
+        <select class="form-select" id="job-exp-cat" onchange="toggleJobExp(this)">
+          <option value="">No job expense</option>
+          <option value="Toll Fees">Toll Fees</option>
+          <option value="Airport Charge">Airport Charge</option>
+        </select>
+      </div>
+      <div class="form-group animate-in" id="job-exp-amount-group" style="display:none">
+        <label class="form-label">Expense Amount</label>
+        <div class="fare-box" style="border-color:rgba(224,92,92,0.3)">
+          <span class="fare-symbol" style="color:var(--red)">£</span>
+          <input class="fare-input" id="job-exp-amount" type="number" min="0" step="0.01" placeholder="0.00" style="color:var(--red)" />
+        </div>
+      </div>
+
+      <button class="submit-btn animate-in" onclick="submitJob()">Register Job</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ UPCOMING ══ -->
+<div class="screen" id="screen-upcoming">
+  <div class="scroll-area">
+    <div class="page-header">
+      <h1>Upcoming Jobs</h1>
+      <p>Future bookings awaiting completion</p>
+    </div>
+    <div class="filter-bar">
+      <input class="form-input filter-date" type="date" id="upcoming-filter-date" placeholder="Filter by date" onchange="renderUpcoming()" />
+      <button class="filter-clear" onclick="clearUpcomingFilter()">Clear</button>
+    </div>
+    <div class="upcoming-list" id="upcomingList"></div>
+  </div>
+</div>
+
+<!-- ══ EXPENSES ══ -->
+<div class="screen" id="screen-expenses">
+  <div class="scroll-area">
+    <div class="page-header">
+      <h1>Add Expense</h1>
+      <p>Log a standalone running cost</p>
+    </div>
+    <div class="form-body">
+      <div class="form-group animate-in">
+        <label class="form-label">Category <span class="req">*</span></label>
+      </div>
+      <div class="exp-cats animate-in" id="expCats">
+        <div class="exp-cat" data-cat="Fuel" onclick="selectExpCat(this)">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M3 22V10l4-8h8l4 8v12" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 14h18M9 14v8M15 14v8" stroke-linecap="round"/></svg>
+          <div class="exp-cat-name">Fuel</div>
+        </div>
+        <div class="exp-cat" data-cat="Maintenance" onclick="selectExpCat(this)">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <div class="exp-cat-name">Maintenance</div>
+        </div>
+        <div class="exp-cat" data-cat="Car Rental" onclick="selectExpCat(this)">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M5 17H3a2 2 0 01-2-2V9a2 2 0 012-2h1l2-3h12l2 3h1a2 2 0 012 2v6a2 2 0 01-2 2h-2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="7.5" cy="17.5" r="2.5"/><circle cx="16.5" cy="17.5" r="2.5"/></svg>
+          <div class="exp-cat-name">Car Rental</div>
+        </div>
+        <div class="exp-cat" data-cat="Insurance" onclick="selectExpCat(this)">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <div class="exp-cat-name">Insurance</div>
+        </div>
+        <div class="exp-cat" data-cat="Miscellaneous" onclick="selectExpCat(this)" style="grid-column:span 2">
+          <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
+          <div class="exp-cat-name">Miscellaneous</div>
+        </div>
+      </div>
+
+      <div class="form-group animate-in">
+        <label class="form-label">Description</label>
+        <input class="form-input" id="exp-desc" placeholder="Optional note…" />
+      </div>
+
+      <div class="form-group animate-in">
+        <label class="form-label">Date</label>
+        <input class="form-input" id="exp-date" type="date" />
+      </div>
+
+      <div class="form-group animate-in">
+        <label class="form-label">Amount <span class="req">*</span></label>
+        <div class="fare-box" style="border-color:rgba(224,92,92,0.3)">
+          <span class="fare-symbol" style="color:var(--red)">£</span>
+          <input class="fare-input" id="exp-amount" type="number" min="0" step="0.01" placeholder="0.00" style="color:var(--red)" />
+        </div>
+      </div>
+
+      <button class="submit-btn animate-in" onclick="submitExpense()" style="background:var(--red);color:#fff">Log Expense</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ HISTORY ══ -->
+<div class="screen" id="screen-history">
+  <div class="scroll-area">
+    <div class="page-header">
+      <h1>History</h1>
+      <p>All completed jobs</p>
+    </div>
+    <div class="filter-bar">
+      <input class="form-input filter-date" type="date" id="hist-filter-from" placeholder="From" onchange="renderHistory()" />
+      <input class="form-input filter-date" type="date" id="hist-filter-to" placeholder="To" onchange="renderHistory()" />
+      <button class="filter-clear" onclick="clearHistFilter()">Clear</button>
+    </div>
+    <div class="history-list" id="historyList"></div>
+  </div>
+</div>
+
+<!-- ══ BOTTOM NAV ══ -->
+<nav class="bottom-nav">
+  <button class="nav-btn active" id="nav-dashboard" onclick="showScreen('dashboard')">
+    <div class="nav-icon-wrap">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
+    </div>
+    <span>Dashboard</span>
+  </button>
+  <button class="nav-btn" id="nav-add-job" onclick="showScreen('add-job')">
+    <div class="nav-icon-wrap">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8" stroke-linecap="round"/></svg>
+    </div>
+    <span>Add Job</span>
+  </button>
+  <button class="nav-btn" id="nav-upcoming" onclick="showScreen('upcoming')">
+    <div class="nav-icon-wrap">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18" stroke-linecap="round"/></svg>
+    </div>
+    <span>Upcoming</span>
+  </button>
+  <button class="nav-btn" id="nav-history" onclick="showScreen('history')">
+    <div class="nav-icon-wrap">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 3.5" stroke-linecap="round"/></svg>
+    </div>
+    <span>History</span>
+  </button>
+</nav>
+
+<!-- ══ MODAL ══ -->
+<div class="modal-overlay" id="modalOverlay" onclick="closeModal()"></div>
+<div class="modal-sheet" id="modalSheet">
+  <div class="modal-handle"></div>
+  <div class="modal-title" id="modalTitle"></div>
+  <div id="modalBody"></div>
+  <div class="modal-actions" id="modalActions"></div>
+</div>
+
+<!-- ══ TOAST ══ -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ── INSTALL ──
+function installApp() {
+  if (deferredPrompt) {
+    deferredPrompt.prompt();
+    deferredPrompt.userChoice.then(() => { deferredPrompt = null; });
+  }
+}
+
+// ── DATA ──
+const DB = {
+  get jobs() { return JSON.parse(localStorage.getItem('cl_jobs') || '[]'); },
+  set jobs(v) { localStorage.setItem('cl_jobs', JSON.stringify(v)); },
+  get expenses() { return JSON.parse(localStorage.getItem('cl_expenses') || '[]'); },
+  set expenses(v) { localStorage.setItem('cl_expenses', JSON.stringify(v)); },
+};
+
+// ── SCREENS ──
+function showScreen(name) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('screen-' + name).classList.add('active');
+  const nb = document.getElementById('nav-' + name);
+  if (nb) nb.classList.add('active');
+  if (name === 'dashboard') renderDashboard();
+  if (name === 'upcoming') renderUpcoming();
+  if (name === 'history') renderHistory();
+  if (name === 'add-job') resetJobForm();
+  if (name === 'expenses') resetExpForm();
+}
+
+// ── TOAST ──
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// ── FORMAT ──
+function fmt(n) { return '£' + (+n).toFixed(2); }
+function fmtDate(iso) {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  return d.toLocaleDateString('en-GB', {day:'numeric', month:'short', year:'numeric'}) + ' ' +
+    d.toLocaleTimeString('en-GB', {hour:'2-digit', minute:'2-digit'});
+}
+
+// ── DATE UTILS ──
+function getWeekBounds(d) {
+  const day = d.getDay(); // 0=Sun
+  const diff = (day === 0 ? -6 : 1 - day);
+  const mon = new Date(d); mon.setDate(d.getDate() + diff); mon.setHours(0,0,0,0);
+  const sun = new Date(mon); sun.setDate(mon.getDate() + 6); sun.setHours(23,59,59,999);
+  return [mon, sun];
+}
+function inRange(iso, from, to) {
+  const t = new Date(iso).getTime();
+  return t >= from.getTime() && t <= to.getTime();
+}
+function calcFinancials(period) {
+  const now = new Date();
+  let fromJ, toJ, fromE, toE;
+  if (period === 'week') {
+    [fromJ, toJ] = getWeekBounds(now);
+    [fromE, toE] = [fromJ, toJ];
+  } else if (period === 'month') {
+    fromJ = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
+    toJ = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
+    [fromE, toE] = [fromJ, toJ];
+  } else {
+    fromJ = new Date(now.getFullYear(), 0, 1, 0, 0, 0, 0);
+    toJ = new Date(now.getFullYear(), 11, 31, 23, 59, 59, 999);
+    [fromE, toE] = [fromJ, toJ];
+  }
+
+  const jobs = DB.jobs.filter(j => j.status === 'completed' && inRange(j.time || j.createdAt, fromJ, toJ));
+  const gross = jobs.reduce((s, j) => s + (+j.fare || 0), 0);
+  const jobExp = jobs.reduce((s, j) => s + (+j.expAmount || 0), 0);
+
+  const standaloneExp = DB.expenses.filter(e => inRange(e.date, fromE, toE))
+    .reduce((s, e) => s + (+e.amount || 0), 0);
+
+  const totalExp = jobExp + standaloneExp;
+  return { gross, totalExp, net: gross - totalExp };
+}
+
+// ── DASHBOARD ──
+function renderDashboard() {
+  ['week','month','year'].forEach((p, i) => {
+    const pfx = ['wk','mo','yr'][i];
+    const f = calcFinancials(p);
+    document.getElementById(pfx+'-gross').textContent = fmt(f.gross);
+    document.getElementById(pfx+'-exp').textContent = fmt(f.totalExp);
+    document.getElementById(pfx+'-net').textContent = fmt(f.net);
+  });
+
+  // Awaiting payment jobs
+  const awaiting = DB.jobs.filter(j => j.status === 'completed' && j.paymentStatus === 'awaiting')
+    .sort((a,b) => new Date(b.completedAt || b.createdAt) - new Date(a.completedAt || a.createdAt));
+  const rl = document.getElementById('recentList');
+  const rt = document.getElementById('recent-title');
+  const atw = document.getElementById('awaitTotalWrap');
+  const atv = document.getElementById('awaitTotal');
+  rl.innerHTML = '';
+  if (awaiting.length) {
+    rt.style.display = '';
+    atw.style.display = '';
+    const total = awaiting.reduce((s,j) => s + (+j.fare||0), 0);
+    atv.textContent = fmt(total);
+    awaiting.forEach(j => {
+      const src = j.sourceOther || j.source;
+      rl.innerHTML += `<div class="await-card animate-in">
+        <div class="job-route">${j.pickup || 'Unknown'} → ${j.dropoff || 'Unknown'}</div>
+        <div class="job-meta">${src} · ${fmtDate(j.time || j.createdAt)}</div>
+        <div class="await-card-footer">
+          <div class="await-fare">${fmt(j.fare)}</div>
+          <button class="mark-paid-btn" onclick="markPaid('${j.id}')">💰 Mark as Paid</button>
+        </div>
+      </div>`;
+    });
+  } else {
+    rt.style.display = 'none';
+    atw.style.display = 'none';
+  }
+}
+
+// ── CAROUSEL DOTS ──
+const track = document.getElementById('carouselTrack');
+track.addEventListener('scroll', () => {
+  const idx = Math.round(track.scrollLeft / track.offsetWidth);
+  document.querySelectorAll('.c-dot').forEach((d,i) => d.classList.toggle('active', i === idx));
+});
+
+// ── JOB FORM ──
+function toggleOther(sel) {
+  document.getElementById('other-source-group').style.display = sel.value === 'Other' ? '' : 'none';
+}
+function toggleJobExp(sel) {
+  document.getElementById('job-exp-amount-group').style.display = sel.value ? '' : 'none';
+}
+function resetJobForm() {
+  ['job-source','job-customer','job-phone','job-pickup','job-dropoff','job-flight','job-payment','job-fare','job-exp-cat','job-exp-amount','job-source-other'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = '';
+  });
+  document.getElementById('other-source-group').style.display = 'none';
+  document.getElementById('job-exp-amount-group').style.display = 'none';
+  // Reset submit button in case we were editing
+  const btn = document.querySelector('#screen-add-job .submit-btn');
+  btn.textContent = 'Register Job';
+  btn.onclick = submitJob;
+  // Default time to now
+  const now = new Date();
+  now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+  document.getElementById('job-time').value = now.toISOString().slice(0,16);
+}
+function submitJob() {
+  const source = document.getElementById('job-source').value;
+  const fare = document.getElementById('job-fare').value;
+  if (!source) { showToast('⚠️ Please select a source'); return; }
+  if (!fare || +fare <= 0) { showToast('⚠️ Please enter a fare amount'); return; }
+
+  const timeVal = document.getElementById('job-time').value;
+  const jobTime = timeVal ? new Date(timeVal).toISOString() : new Date().toISOString();
+  const isUpcoming = new Date(jobTime) > new Date();
+
+  const job = {
+    id: Date.now().toString(),
+    source,
+    sourceOther: source === 'Other' ? document.getElementById('job-source-other').value : '',
+    customer: document.getElementById('job-customer').value,
+    phone: document.getElementById('job-phone').value,
+    pickup: document.getElementById('job-pickup').value,
+    dropoff: document.getElementById('job-dropoff').value,
+    flight: document.getElementById('job-flight').value,
+    time: jobTime,
+    payment: document.getElementById('job-payment').value,
+    fare: +fare,
+    expCat: document.getElementById('job-exp-cat').value,
+    expAmount: +(document.getElementById('job-exp-amount').value) || 0,
+    status: isUpcoming ? 'upcoming' : 'completed',
+    paymentStatus: isUpcoming ? null : 'awaiting',
+    completedAt: isUpcoming ? null : new Date().toISOString(),
+    createdAt: new Date().toISOString(),
+  };
+
+  const jobs = DB.jobs;
+  jobs.push(job);
+  DB.jobs = jobs;
+  showToast(isUpcoming ? '📅 Job scheduled!' : '✅ Job logged!');
+  showScreen('dashboard');
+}
+
+function markPaid(id) {
+  const jobs = DB.jobs;
+  const j = jobs.find(x => x.id === id);
+  if (j) { j.paymentStatus = 'paid'; j.paidAt = new Date().toISOString(); DB.jobs = jobs; showToast('💰 Payment received!'); renderDashboard(); }
+}
+
+// ── UPCOMING ──
+function renderUpcoming() {
+  const list = document.getElementById('upcomingList');
+  const filterDate = document.getElementById('upcoming-filter-date').value;
+  let upcoming = DB.jobs.filter(j => j.status === 'upcoming')
+    .sort((a,b) => new Date(a.time) - new Date(b.time));
+  if (filterDate) {
+    upcoming = upcoming.filter(j => {
+      const d = new Date(j.time);
+      const ds = d.toISOString().slice(0,10);
+      return ds === filterDate;
+    });
+  }
+  list.innerHTML = '';
+  if (!upcoming.length) {
+    list.innerHTML = `<div class="empty-state">
+      <svg viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18" stroke-linecap="round"/></svg>
+      <h3>${filterDate ? 'No jobs on this date' : 'No upcoming jobs'}</h3>
+      <p>${filterDate ? 'Try a different date or clear the filter' : 'Future bookings you add will appear here'}</p>
+    </div>`;
+    return;
+  }
+  upcoming.forEach(j => {
+    const src = j.sourceOther || j.source;
+    const flightLine = j.flight ? `<span style="font-size:12px;color:var(--gold);margin-left:6px;">✈ ${j.flight}</span>` : '';
+    list.innerHTML += `<div class="upcoming-card animate-in" onclick="openJobDetail('${j.id}')">
+      <div class="uc-source">${src}${flightLine}</div>
+      <div class="uc-route">${j.pickup || '—'} → ${j.dropoff || '—'}</div>
+      <div class="uc-meta">${j.customer ? j.customer + ' · ' : ''}${fmtDate(j.time)}</div>
+      <div class="uc-footer">
+        <div class="uc-fare">${fmt(j.fare)}</div>
+        <div style="font-size:12px;color:var(--text-dim);display:flex;align-items:center;gap:4px;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
+          Tap for details
+        </div>
+      </div>
+    </div>`;
+  });
+}
+function clearUpcomingFilter() {
+  document.getElementById('upcoming-filter-date').value = '';
+  renderUpcoming();
+}
+
+// ── JOB DETAIL SHEET ──
+function openJobDetail(id) {
+  const j = DB.jobs.find(x => x.id === id);
+  if (!j) return;
+  const src = j.sourceOther || j.source;
+  const phoneHtml = j.phone
+    ? `<a class="detail-phone-link" href="tel:${j.phone}">${j.phone}</a>`
+    : '<span style="color:var(--text-dim)">—</span>';
+  const flightHtml = j.flight || '<span style="color:var(--text-dim)">—</span>';
+  const expHtml = j.expCat && j.expAmount
+    ? `${j.expCat} — <span style="color:var(--red)">${fmt(j.expAmount)}</span>`
+    : '<span style="color:var(--text-dim)">None</span>';
+
+  document.getElementById('modalSheet').innerHTML = `
+    <div class="modal-handle"></div>
+    <div class="detail-header">
+      <span class="detail-source-badge">${src}</span>
+    </div>
+    <div class="detail-fare">${fmt(j.fare)}</div>
+    <div class="detail-fare-label">Job Fare</div>
+
+    <div class="detail-route-block">
+      <div class="detail-route-stop">
+        <div>
+          <div class="route-dot pickup"></div>
+          <div class="route-line"></div>
+        </div>
+        <div>
+          <div class="detail-route-label">Pickup</div>
+          <div class="detail-route-addr">${j.pickup || '—'}</div>
+        </div>
+      </div>
+      <div class="detail-route-stop">
+        <div class="route-dot dropoff"></div>
+        <div>
+          <div class="detail-route-label">Drop-off</div>
+          <div class="detail-route-addr">${j.dropoff || '—'}</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="detail-section">
+      <div class="detail-section-title">Customer</div>
+      <div class="detail-row"><span class="detail-row-label">Name</span><span class="detail-row-value">${j.customer || '<span style="color:var(--text-dim)">—</span>'}</span></div>
+      <div class="detail-row"><span class="detail-row-label">Phone</span><span class="detail-row-value">${phoneHtml}</span></div>
+    </div>
+
+    <div class="detail-section">
+      <div class="detail-section-title">Job Info</div>
+      <div class="detail-row"><span class="detail-row-label">Date & Time</span><span class="detail-row-value">${fmtDate(j.time)}</span></div>
+      <div class="detail-row"><span class="detail-row-label">Payment</span><span class="detail-row-value">${j.payment || '<span style="color:var(--text-dim)">—</span>'}</span></div>
+      <div class="detail-row"><span class="detail-row-label">Flight No.</span><span class="detail-row-value">${flightHtml}</span></div>
+      <div class="detail-row"><span class="detail-row-label">Job Expense</span><span class="detail-row-value">${expHtml}</span></div>
+    </div>
+
+    <div class="detail-actions">
+      <button class="detail-btn complete" onclick="completeJob('${j.id}')">✓ Mark as Complete</button>
+      <button class="detail-btn edit" onclick="editJob('${j.id}')">✎ Edit Job</button>
+      <button class="detail-btn danger" onclick="deleteJob('${j.id}')">✕ Delete Job</button>
+    </div>
+  `;
+  document.getElementById('modalOverlay').classList.add('open');
+  document.getElementById('modalSheet').classList.add('open');
+}
+
+function closeModal() {
+  document.getElementById('modalOverlay').classList.remove('open');
+  document.getElementById('modalSheet').classList.remove('open');
+}
+
+function editJob(id) {
+  const j = DB.jobs.find(x => x.id === id);
+  if (!j) return;
+  closeModal();
+  showScreen('add-job');
+  // Pre-fill form
+  setTimeout(() => {
+    document.getElementById('job-source').value = j.source;
+    toggleOther(document.getElementById('job-source'));
+    if (j.source === 'Other') document.getElementById('job-source-other').value = j.sourceOther || '';
+    document.getElementById('job-customer').value = j.customer || '';
+    document.getElementById('job-phone').value = j.phone || '';
+    document.getElementById('job-pickup').value = j.pickup || '';
+    document.getElementById('job-dropoff').value = j.dropoff || '';
+    document.getElementById('job-flight').value = j.flight || '';
+    document.getElementById('job-payment').value = j.payment || '';
+    document.getElementById('job-fare').value = j.fare || '';
+    document.getElementById('job-exp-cat').value = j.expCat || '';
+    toggleJobExp(document.getElementById('job-exp-cat'));
+    document.getElementById('job-exp-amount').value = j.expAmount || '';
+    if (j.time) {
+      const d = new Date(j.time);
+      d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+      document.getElementById('job-time').value = d.toISOString().slice(0,16);
+    }
+    // Mark as editing
+    document.querySelector('#screen-add-job .submit-btn').textContent = 'Update Job';
+    document.querySelector('#screen-add-job .submit-btn').onclick = () => updateJob(id);
+  }, 100);
+}
+
+function updateJob(id) {
+  const source = document.getElementById('job-source').value;
+  const fare = document.getElementById('job-fare').value;
+  if (!source) { showToast('⚠️ Please select a source'); return; }
+  if (!fare || +fare <= 0) { showToast('⚠️ Please enter a fare amount'); return; }
+
+  const timeVal = document.getElementById('job-time').value;
+  const jobTime = timeVal ? new Date(timeVal).toISOString() : new Date().toISOString();
+  const isUpcoming = new Date(jobTime) > new Date();
+
+  const jobs = DB.jobs;
+  const idx = jobs.findIndex(x => x.id === id);
+  if (idx === -1) return;
+  jobs[idx] = { ...jobs[idx],
+    source,
+    sourceOther: source === 'Other' ? document.getElementById('job-source-other').value : '',
+    customer: document.getElementById('job-customer').value,
+    phone: document.getElementById('job-phone').value,
+    pickup: document.getElementById('job-pickup').value,
+    dropoff: document.getElementById('job-dropoff').value,
+    flight: document.getElementById('job-flight').value,
+    time: jobTime,
+    payment: document.getElementById('job-payment').value,
+    fare: +fare,
+    expCat: document.getElementById('job-exp-cat').value,
+    expAmount: +(document.getElementById('job-exp-amount').value) || 0,
+    status: isUpcoming ? 'upcoming' : 'completed',
+  };
+  DB.jobs = jobs;
+  showToast('✅ Job updated!');
+  showScreen('upcoming');
+}
+function completeJob(id) {
+  const jobs = DB.jobs;
+  const j = jobs.find(x => x.id === id);
+  if (j) { j.status = 'completed'; j.paymentStatus = 'awaiting'; j.completedAt = new Date().toISOString(); DB.jobs = jobs; closeModal(); showToast('✅ Job complete — awaiting payment'); renderUpcoming(); renderDashboard(); }
+}
+function deleteJob(id) {
+  if (!confirm('Delete this job?')) return;
+  DB.jobs = DB.jobs.filter(j => j.id !== id);
+  closeModal();
+  showToast('🗑️ Job deleted');
+  renderUpcoming();
+}
+
+// ── EXPENSES ──
+let selectedExpCat = '';
+function selectExpCat(el) {
+  document.querySelectorAll('.exp-cat').forEach(e => e.classList.remove('selected'));
+  el.classList.add('selected');
+  selectedExpCat = el.dataset.cat;
+}
+function resetExpForm() {
+  selectedExpCat = '';
+  document.querySelectorAll('.exp-cat').forEach(e => e.classList.remove('selected'));
+  document.getElementById('exp-desc').value = '';
+  document.getElementById('exp-amount').value = '';
+  const today = new Date(); today.setMinutes(today.getMinutes() - today.getTimezoneOffset());
+  document.getElementById('exp-date').value = today.toISOString().slice(0,10);
+}
+function submitExpense() {
+  if (!selectedExpCat) { showToast('⚠️ Please select a category'); return; }
+  const amount = document.getElementById('exp-amount').value;
+  if (!amount || +amount <= 0) { showToast('⚠️ Please enter an amount'); return; }
+  const dateVal = document.getElementById('exp-date').value;
+  const exp = {
+    id: Date.now().toString(),
+    cat: selectedExpCat,
+    desc: document.getElementById('exp-desc').value,
+    amount: +amount,
+    date: dateVal ? new Date(dateVal).toISOString() : new Date().toISOString(),
+    createdAt: new Date().toISOString(),
+  };
+  const exps = DB.expenses; exps.push(exp); DB.expenses = exps;
+  showToast('💸 Expense logged!');
+  showScreen('dashboard');
+}
+
+// ── HISTORY ──
+function renderHistory() {
+  const list = document.getElementById('historyList');
+  const fromVal = document.getElementById('hist-filter-from').value;
+  const toVal = document.getElementById('hist-filter-to').value;
+
+  // Filter completed jobs
+  let jobs = DB.jobs.filter(j => j.status === 'completed');
+  // Filter standalone expenses
+  let expenses = DB.expenses;
+
+  if (fromVal) {
+    const from = new Date(fromVal); from.setHours(0,0,0,0);
+    jobs = jobs.filter(j => new Date(j.time || j.createdAt) >= from);
+    expenses = expenses.filter(e => new Date(e.date) >= from);
+  }
+  if (toVal) {
+    const to = new Date(toVal); to.setHours(23,59,59,999);
+    jobs = jobs.filter(j => new Date(j.time || j.createdAt) <= to);
+    expenses = expenses.filter(e => new Date(e.date) <= to);
+  }
+
+  // Merge into one timeline with a type tag
+  const jobItems = jobs.map(j => ({ ...j, _type:'job', _date: new Date(j.time || j.createdAt) }));
+  const expItems = expenses.map(e => ({ ...e, _type:'expense', _date: new Date(e.date) }));
+  const timeline = [...jobItems, ...expItems].sort((a,b) => b._date - a._date);
+
+  list.innerHTML = '';
+  if (!timeline.length) {
+    list.innerHTML = `<div class="empty-state">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M12 8v4l3 3M3.05 11a9 9 0 109-9" stroke-linecap="round"/><path d="M3 4v7h7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <h3>${(fromVal||toVal) ? 'No records in range' : 'No history yet'}</h3>
+      <p>${(fromVal||toVal) ? 'Try adjusting your date filter' : 'Completed jobs and expenses will appear here'}</p>
+    </div>`;
+    return;
+  }
+
+  timeline.forEach(item => {
+    if (item._type === 'job') {
+      const src = item.sourceOther || item.source;
+      const payTag = item.payment ? `<span class="hist-tag ${item.payment.toLowerCase()}">${item.payment}</span>` : '';
+      const expLine = item.expCat && item.expAmount ? `<span style="font-size:12px;color:var(--red)">−${fmt(item.expAmount)} ${item.expCat}</span>` : '';
+      const flightLine = item.flight ? `<span style="font-size:12px;color:var(--gold);margin-left:auto;">✈ ${item.flight}</span>` : '';
+      // Three status badges — light up progressively
+      const isCompleted = item.status === 'completed';
+      const isAwaiting = isCompleted && item.paymentStatus === 'awaiting';
+      const isPaid = isCompleted && item.paymentStatus === 'paid';
+      const badgeCompleted = `<span class="status-badge ${isCompleted ? 'completed-lit' : 'dim'}">✓ Completed</span>`;
+      const badgeAwaiting = `<span class="status-badge ${isPaid ? 'awaiting-lit' : (isAwaiting ? 'awaiting-lit' : 'dim')}">⏳ Awaiting Payment</span>`;
+      const badgePaid = `<span class="status-badge ${isPaid ? 'paid-lit' : 'dim'}">💰 Paid</span>`;
+      list.innerHTML += `<div class="hist-card animate-in">
+        <div class="hist-card-type job-type">JOB</div>
+        <div class="hist-header">
+          <div class="hist-source">${src}</div>
+          <div class="hist-fare">${fmt(item.fare)}</div>
+        </div>
+        <div class="hist-route">${item.pickup || '—'} → ${item.dropoff || '—'}</div>
+        <div class="hist-meta">${item.customer ? item.customer + ' · ' : ''}${fmtDate(item.time || item.createdAt)}</div>
+        <div class="hist-footer" style="flex-wrap:wrap;gap:6px;">${payTag}${expLine}${flightLine}</div>
+        <div class="status-badges">${badgeCompleted}${badgeAwaiting}${badgePaid}</div>
+      </div>`;
+    } else {
+      // Expense card
+      const expIcons = {
+        'Fuel': `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 22V10l4-8h8l4 8v12" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 14h18M9 14v8M15 14v8" stroke-linecap="round"/></svg>`,
+        'Maintenance': `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+        'Car Rental': `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 17H3a2 2 0 01-2-2V9a2 2 0 012-2h1l2-3h12l2 3h1a2 2 0 012 2v6a2 2 0 01-2 2h-2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="7.5" cy="17.5" r="2.5"/><circle cx="16.5" cy="17.5" r="2.5"/></svg>`,
+        'Insurance': `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+        'Miscellaneous': `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>`
+      };
+      const icon = expIcons[item.cat] || expIcons['Miscellaneous'];
+      list.innerHTML += `<div class="hist-card hist-expense-card animate-in">
+        <div class="hist-card-type exp-type">EXPENSE</div>
+        <div class="hist-exp-header">
+          <div class="hist-exp-icon">${icon}</div>
+          <div class="hist-exp-info">
+            <div class="hist-exp-cat">${item.cat}</div>
+            <div class="hist-exp-desc">${item.desc || 'No description'}</div>
+          </div>
+          <div class="hist-exp-amount">−${fmt(item.amount)}</div>
+        </div>
+        <div class="hist-meta" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border)">${fmtDate(item.date)}</div>
+      </div>`;
+    }
+  });
+}
+function clearHistFilter() {
+  document.getElementById('hist-filter-from').value = '';
+  document.getElementById('hist-filter-to').value = '';
+  renderHistory();
+}
+
+// ── INIT ──
+renderDashboard();
+resetJobForm();
+</script>
+</body>
+</html>
+
